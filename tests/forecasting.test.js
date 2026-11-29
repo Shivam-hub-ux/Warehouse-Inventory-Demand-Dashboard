@@ -6,6 +6,10 @@ import {
   generateAggregateDemandForecast,
   calculateForecastAccuracy
 } from '../src/js/forecast.js';
+import {
+  calculateAggregatedHistoricalDemand,
+  calculateProductHistoricalDemand
+} from '../src/js/analytics.js';
 
 describe('Statistical Forecasting Engine', () => {
   it('generates a 3-month forecast', () => {
@@ -113,6 +117,96 @@ describe('Forecast Accuracy', () => {
       expect(result.forecastValues.every(Number.isFinite)).toBe(true);
       expect(result.metrics.trendPct).toBe(0);
       expect(result.metrics.slope).toBe(0);
+    } finally {
+      getProducts.mockRestore();
+      getMonths.mockRestore();
+    }
+  });
+
+  it('uses the same product filters for forecasts and accuracy, excluding warehouse scope', () => {
+    const filters = {
+      warehouse: 'WH-NORTH',
+      category: 'Electronics',
+      search: 'hub'
+    };
+    const productFilters = { category: 'Electronics', search: 'hub' };
+    const getProducts = vi.spyOn(dataRepository, 'getProducts').mockReturnValue([
+      { historicalDemand: [12, 12, 12, 12] }
+    ]);
+    const getMonths = vi.spyOn(dataRepository, 'getMonths').mockReturnValue([
+      'Jan', 'Feb', 'Mar', 'Apr'
+    ]);
+
+    try {
+      const forecast = generateAggregateDemandForecast(filters, 1);
+      const accuracy = calculateForecastAccuracy(filters);
+
+      expect(forecast.historicalValues).toEqual([12, 12, 12, 12]);
+      expect(accuracy.evaluatedPeriods).toBe(1);
+      expect(getProducts).toHaveBeenNthCalledWith(1, productFilters);
+      expect(getProducts).toHaveBeenNthCalledWith(2, productFilters);
+    } finally {
+      getProducts.mockRestore();
+      getMonths.mockRestore();
+    }
+  });
+});
+
+describe('Demand Analytics', () => {
+  it('can scope the forecast to the selected SKU', () => {
+    const product = dataRepository.getProducts()[0];
+    const result = generateAggregateDemandForecast({ sku: product.sku }, 1);
+
+    expect(result.historicalValues).toEqual(product.historicalDemand);
+  });
+
+  it('aggregates product demand and ignores inventory-only filters', () => {
+    const getProducts = vi.spyOn(dataRepository, 'getProducts').mockReturnValue([
+      { historicalDemand: [10, 20] },
+      { historicalDemand: [5, 7] }
+    ]);
+    const getMonths = vi.spyOn(dataRepository, 'getMonths').mockReturnValue(['Jan', 'Feb']);
+
+    try {
+      const result = calculateAggregatedHistoricalDemand({
+        warehouse: 'WH-NORTH',
+        stockStatus: 'LOW',
+        category: 'Electronics',
+        search: 'hub'
+      });
+
+      expect(result).toEqual({
+        labels: ['Jan', 'Feb'],
+        values: [15, 27],
+        productCount: 2
+      });
+      expect(getProducts).toHaveBeenCalledWith({
+        category: 'Electronics',
+        search: 'hub'
+      });
+    } finally {
+      getProducts.mockRestore();
+      getMonths.mockRestore();
+    }
+  });
+
+  it('returns normalized monthly series for each matching SKU', () => {
+    const getProducts = vi.spyOn(dataRepository, 'getProducts').mockReturnValue([
+      { sku: 'SKU-2', name: 'Second', historicalDemand: [4, -1] },
+      { sku: 'SKU-1', name: 'First', historicalDemand: [3] }
+    ]);
+    const getMonths = vi.spyOn(dataRepository, 'getMonths').mockReturnValue(['Jan', 'Feb']);
+
+    try {
+      const result = calculateProductHistoricalDemand({ warehouse: 'WH-NORTH' });
+      expect(result).toEqual({
+        labels: ['Jan', 'Feb'],
+        products: [
+          { sku: 'SKU-1', name: 'First', values: [3, 0] },
+          { sku: 'SKU-2', name: 'Second', values: [4, 0] }
+        ]
+      });
+      expect(getProducts).toHaveBeenCalledWith({});
     } finally {
       getProducts.mockRestore();
       getMonths.mockRestore();

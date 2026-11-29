@@ -1,3 +1,4 @@
+
 /**
  * Analytics Engine Module
  * Dynamically computes KPIs, stock health metrics, aggregations, and warehouse statistics.
@@ -17,13 +18,16 @@ export function calculateDashboardKPIs(filters = {}) {
   let totalDemandSum = 0;
 
   products.forEach(p => {
-    // Total stock considering location filter if selected
-    const productStock = filters.warehouse && filters.warehouse !== 'ALL'
-      ? (p.warehouseStock[filters.warehouse] || 0)
-      : Object.values(p.warehouseStock).reduce((sum, qty) => sum + qty, 0);
+    const productStock =
+      filters.warehouse && filters.warehouse !== 'ALL'
+        ? (p.warehouseStock[filters.warehouse] || 0)
+        : Object.values(p.warehouseStock).reduce(
+            (sum, qty) => sum + qty,
+            0
+          );
 
     totalInventoryUnits += productStock;
-    totalValuation += (productStock * p.unitPrice);
+    totalValuation += productStock * p.unitPrice;
 
     if (productStock <= p.minStock) {
       criticalStockCount++;
@@ -31,15 +35,27 @@ export function calculateDashboardKPIs(filters = {}) {
       lowStockCount++;
     }
 
-    // Average demand calculation for last month or yearly average
-    const latestDemand = p.historicalDemand[p.historicalDemand.length - 1] || 0;
+    const latestDemand =
+      p.historicalDemand[p.historicalDemand.length - 1] || 0;
+
     totalDemandSum += latestDemand;
   });
 
   const totalProducts = products.length;
-  const activeWarehouseCount = filters.warehouse && filters.warehouse !== 'ALL' ? 1 : warehouses.length;
-  const averageDemandPerProduct = totalProducts > 0 ? Math.round(totalDemandSum / totalProducts) : 0;
-  const ordersProcessedCount = orders.filter(o => o.status === 'Ready' || o.status === 'Packing').length;
+
+  const activeWarehouseCount =
+    filters.warehouse && filters.warehouse !== 'ALL'
+      ? 1
+      : warehouses.length;
+
+  const averageDemandPerProduct =
+    totalProducts > 0
+      ? Math.round(totalDemandSum / totalProducts)
+      : 0;
+
+  const ordersProcessedCount = orders.filter(
+    o => o.status === 'Ready' || o.status === 'Packing'
+  ).length;
 
   return {
     totalInventoryUnits,
@@ -69,9 +85,10 @@ export function calculateWarehouseInventoryDistribution(filters = {}) {
 
     products.forEach(p => {
       const qty = p.warehouseStock[wh.id] || 0;
+
       if (qty > 0) {
         totalStock += qty;
-        totalValuation += (qty * p.unitPrice);
+        totalValuation += qty * p.unitPrice;
         itemTypesCount++;
       }
     });
@@ -101,16 +118,25 @@ export function calculateCategoryDistribution(filters = {}) {
   const categoryMap = {};
 
   products.forEach(p => {
-    const totalStock = filters.warehouse && filters.warehouse !== 'ALL'
-      ? (p.warehouseStock[filters.warehouse] || 0)
-      : Object.values(p.warehouseStock).reduce((sum, qty) => sum + qty, 0);
+    const totalStock =
+      filters.warehouse && filters.warehouse !== 'ALL'
+        ? (p.warehouseStock[filters.warehouse] || 0)
+        : Object.values(p.warehouseStock).reduce(
+            (sum, qty) => sum + qty,
+            0
+          );
 
     if (!categoryMap[p.category]) {
-      categoryMap[p.category] = { count: 0, stock: 0, valuation: 0 };
+      categoryMap[p.category] = {
+        count: 0,
+        stock: 0,
+        valuation: 0
+      };
     }
+
     categoryMap[p.category].count += 1;
     categoryMap[p.category].stock += totalStock;
-    categoryMap[p.category].valuation += (totalStock * p.unitPrice);
+    categoryMap[p.category].valuation += totalStock * p.unitPrice;
   });
 
   return Object.keys(categoryMap).map(cat => ({
@@ -129,9 +155,13 @@ export function calculateStockStatusBreakdown(filters = {}) {
   let critical = 0;
 
   products.forEach(p => {
-    const totalStock = filters.warehouse && filters.warehouse !== 'ALL'
-      ? (p.warehouseStock[filters.warehouse] || 0)
-      : Object.values(p.warehouseStock).reduce((sum, qty) => sum + qty, 0);
+    const totalStock =
+      filters.warehouse && filters.warehouse !== 'ALL'
+        ? (p.warehouseStock[filters.warehouse] || 0)
+        : Object.values(p.warehouseStock).reduce(
+            (sum, qty) => sum + qty,
+            0
+          );
 
     if (totalStock <= p.minStock) {
       critical++;
@@ -142,14 +172,17 @@ export function calculateStockStatusBreakdown(filters = {}) {
     }
   });
 
-  return { inStock, lowStock, critical };
+  return {
+    inStock,
+    lowStock,
+    critical
+  };
 }
 
 export function calculateAggregatedHistoricalDemand(filters = {}) {
-  const products = dataRepository.getProducts(filters);
+  const products = dataRepository.getProducts(getDemandFilters(filters));
   const months = dataRepository.getMonths();
 
-  // Aggregate monthly demand totals across filtered products
   const monthlyTotals = new Array(months.length).fill(0);
 
   products.forEach(p => {
@@ -166,5 +199,36 @@ export function calculateAggregatedHistoricalDemand(filters = {}) {
     labels: months,
     values: monthlyTotals,
     productCount: products.length
+  };
+}
+
+/**
+ * Demand is stored per product and month, not per warehouse or stock status.
+ * Keep those inventory-only filters out of demand analysis and forecasting.
+ */
+export function getDemandFilters(filters = {}) {
+  const demandFilters = { ...filters };
+  delete demandFilters.warehouse;
+  delete demandFilters.stockStatus;
+  return demandFilters;
+}
+
+export function calculateProductHistoricalDemand(filters = {}) {
+  const products = dataRepository.getProducts(getDemandFilters(filters));
+  const months = dataRepository.getMonths();
+
+  return {
+    labels: months,
+    products: products
+      .filter(product => Array.isArray(product.historicalDemand))
+      .map(product => ({
+        sku: product.sku,
+        name: product.name,
+        values: months.map((_, index) => {
+          const value = product.historicalDemand[index];
+          return Number.isFinite(value) && value >= 0 ? value : 0;
+        })
+      }))
+      .sort((a, b) => a.sku.localeCompare(b.sku))
   };
 }

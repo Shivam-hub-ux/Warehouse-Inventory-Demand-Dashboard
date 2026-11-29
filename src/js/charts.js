@@ -179,6 +179,45 @@ class ChartManager {
     });
   }
 
+  /** Render monthly demand history for the filtered product set and selected SKU. */
+  renderDemandHistoryChart(canvasId, demandData) {
+    this.destroyChart(canvasId);
+
+    const canvas = document.getElementById(canvasId);
+    if (!canvas) return;
+
+    this.instances[canvasId] = new Chart(canvas.getContext('2d'), {
+      type: 'line',
+      data: {
+        labels: demandData.labels,
+        datasets: demandData.datasets.map(dataset => ({
+          ...dataset,
+          borderWidth: 3,
+          pointRadius: 3,
+          pointBackgroundColor: dataset.borderColor,
+          tension: 0.3
+        }))
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          legend: { position: 'top' },
+          tooltip: { mode: 'index', intersect: false }
+        },
+        scales: {
+          x: { grid: { display: false }, title: { display: true, text: 'Month' } },
+          y: {
+            beginAtZero: true,
+            grid: { color: '#F1F5F9' },
+            title: { display: true, text: 'Demand (units)' }
+          }
+        }
+      }
+    });
+  }
+
   /**
    * Render Stock Status Doughnut Chart (In Stock, Low Stock, Critical)
    */

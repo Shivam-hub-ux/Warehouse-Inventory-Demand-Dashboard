@@ -8,7 +8,10 @@
  * Note: Computed entirely in-browser memory without external machine learning or API calls.
  */
 
-import { calculateAggregatedHistoricalDemand } from './analytics.js';
+import {
+  calculateAggregatedHistoricalDemand,
+  getDemandFilters
+} from './analytics.js';
 
 const DEFAULT_FORECAST_MONTHS = 3;
 
@@ -88,7 +91,7 @@ export function generateAggregateDemandForecast(filters = {}, forecastMonthsCoun
     labels: months,
     values: aggregateHistorical,
     productCount
-  } = calculateAggregatedHistoricalDemand(filters);
+  } = calculateAggregatedHistoricalDemand(getDemandFilters(filters));
   const safeForecastMonths = Number.isFinite(forecastMonthsCount)
     ? Math.max(0, Math.min(24, Math.floor(forecastMonthsCount)))
     : DEFAULT_FORECAST_MONTHS;
@@ -174,7 +177,7 @@ export function calculateForecastAccuracy(filters = {}) {
   const {
     values: monthlyDemand,
     productCount
-  } = calculateAggregatedHistoricalDemand(filters);
+  } = calculateAggregatedHistoricalDemand(getDemandFilters(filters));
 
   if (monthlyDemand.length < 4 || productCount === 0) {
     return {

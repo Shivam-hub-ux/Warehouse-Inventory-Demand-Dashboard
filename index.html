@@ -24,6 +24,7 @@
         <div class="nav-links">
           <a href="#overview" class="nav-link active">Dashboard</a>
           <a href="#sku-analytics" class="nav-link">SKU Analytics</a>
+          <a href="#demand-analytics" class="nav-link">Demand Analytics</a>
           <a href="#forecasting" class="nav-link">Demand Forecast</a>
           <a href="#workflow" class="nav-link">Pick/Pack Flow</a>
           <a href="#inventory" class="nav-link">Inventory Table</a>
@@ -135,12 +136,34 @@
         </div>
       </section>
 
+      <!-- Product-Level Historical Demand Analytics -->
+      <section class="card" id="demand-analytics">
+        <div class="card-header">
+          <div>
+            <div class="card-title">📈 Historical Demand Analytics</div>
+            <div class="card-subtitle">Monthly demand history for the matching products, with an optional SKU comparison</div>
+          </div>
+          <div class="filter-control">
+            <label for="demand-sku-select">Compare a SKU</label>
+            <select id="demand-sku-select" class="input-select">
+              <option value="ALL">All matching products</option>
+            </select>
+          </div>
+        </div>
+        <p class="card-subtitle">
+          Category and search filters apply. The SKU selection also scopes the forecast below. Warehouse and stock-status filters do not: the bundled demand history is monthly and product-level, with no warehouse dimension.
+        </p>
+        <div style="height: 320px; position: relative;">
+          <canvas id="chart-demand-history" aria-label="Monthly historical demand chart"></canvas>
+        </div>
+      </section>
+
       <!-- Demand Forecasting Section -->
       <section class="card" id="forecasting">
         <div class="card-header">
           <div>
             <div class="card-title">🔮 Statistical Demand Forecasting Panel</div>
-            <div class="card-subtitle">12-Month Historical Demand Trend vs In-Browser Projected Demand</div>
+            <div class="card-subtitle">Filtered monthly history and an in-browser monthly projection</div>
           </div>
           <div style="display: flex; align-items: center; gap: 0.5rem;">
             <label style="font-size: 0.75rem; font-weight: 600; color: var(--text-muted);">Projection Period:</label>
@@ -156,6 +179,7 @@
           <div class="forecast-callout-icon">ℹ️</div>
           <div>
             <strong>Statistical Engine Details:</strong> Computes dynamic projections using Least Squares Linear Regression blended with 3-Month Weighted Moving Average (WMA) recency smoothing.
+            <strong>Demand scope:</strong> Forecasts and accuracy metrics use product-level monthly history after category and search filters. Warehouse and stock-status filters do not change demand because the bundled data has no warehouse-specific demand history.
             <em>Note: Statistical projections provide operational estimates based on historical patterns and are not guaranteed future predictions.</em>
           </div>
         </div>

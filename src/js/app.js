@@ -124,9 +124,16 @@ class WarehouseApp {
     if (forecastSelect) {
       forecastSelect.addEventListener('change', (e) => {
         this.forecastMonths = parseInt(e.target.value, 10) || 3;
-        renderForecastSection(this.activeFilters, this.forecastMonths);
+        renderForecastSection(this.getDemandViewFilters(), this.forecastMonths);
       });
     }
+  }
+
+  getDemandViewFilters() {
+    const sku = document.getElementById('demand-sku-select')?.value;
+    return sku && sku !== 'ALL'
+      ? { ...this.activeFilters, sku }
+      : this.activeFilters;
   }
 
   initWorkflow() {
@@ -138,7 +145,7 @@ class WarehouseApp {
     renderDashboardKPIs(this.activeFilters);
     renderSkuAnalytics(this.activeFilters);
     renderDemandSection(this.activeFilters);
-    renderForecastSection(this.activeFilters, this.forecastMonths);
+    renderForecastSection(this.getDemandViewFilters(), this.forecastMonths);
     renderInventoryTable(this.activeFilters);
   }
 }

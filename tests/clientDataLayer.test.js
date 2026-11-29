@@ -48,6 +48,12 @@ describe('Client-Side Data Layer: DataRepository', () => {
     });
   });
 
+  it('filters products by SKU for focused demand analysis', () => {
+    const product = repo.getProducts()[0];
+    assert.equal(repo.getProducts({ sku: product.sku }).length, 1);
+    assert.equal(repo.getProducts({ sku: product.sku.toLowerCase() })[0].sku, product.sku);
+  });
+
   it('filters products by category and stockStatus', () => {
     const electronics = repo.getProducts({ category: 'Electronics' });
     assert.ok(electronics.length > 0);

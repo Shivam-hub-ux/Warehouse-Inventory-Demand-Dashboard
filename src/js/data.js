@@ -220,6 +220,7 @@ export class DataRepository {
    * Query products with filtering and sorting
    *
    * @param {Object} [filters={}]
+   * @param {string} [filters.sku]
    * @param {string} [filters.warehouse]
    * @param {string} [filters.category]
    * @param {string} [filters.stockStatus]
@@ -232,6 +233,11 @@ export class DataRepository {
    */
   getProducts(filters = {}) {
     let result = [...this.products];
+
+    if (filters.sku) {
+      const sku = normalizeSku(filters.sku);
+      result = result.filter(product => product.sku === sku);
+    }
 
     // Filter by Warehouse
     if (filters.warehouse && filters.warehouse !== 'ALL') {
